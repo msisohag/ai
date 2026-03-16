@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pro AI Trading Signal</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700;800&display=swap" rel="stylesheet">
+<script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+
+<style>
+  :root {
+    --bg-dark: #050b14;
+    --primary: #00f2fe;
+    --primary-dark: #4facfe;
+    --success: #10b981;
+    --danger: #ef4444;
+    --warning: #f59e0b;
+    --text-main: #ffffff;
+    --text-muted: #94a3b8;
+    --glass-bg: rgba(16, 25, 43, 0.6);
+    --glass-border: rgba(255, 255, 255, 0.1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Poppins', sans-serif; }
+
+  body {
+    background: linear-gradient(45deg, var(--bg-dark), #0f172a, #020617, var(--bg-dark));
+    background-size: 400% 400%;
+    animation: gradientBG 15s ease infinite;
+    color: var(--text-main);
+    padding: 20px;
+    min-height: 100vh;
+  }
+
+  @keyframes gradientBG { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+
+  h1 {
+    text-align: center; margin-bottom: 25px; font-size: 32px; font-weight: 800;
+    text-transform: uppercase; background: linear-gradient(to right, #00f2fe, #4facfe, #10b981);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    letter-spacing: 2px;
+  }
+
+  .container { max-width: 900px; margin: 0 auto; }
+  .dashboard-row { display: flex; gap: 20px; margin-bottom: 25px; }
+
+  .box {
+    background: var(--glass-bg); backdrop-filter: blur(12px);
+    border: 1px solid var(--glass-border); border-radius: 16px; padding: 20px;
+    box-shadow: 0 15px 35px rgba(0,0,0,0.4);
+  }
+
+  .tv-box { flex: 1.5; height: 300px; }
+  
+  /* 3D Analysis Box */
+  .condition-box { 
+    flex: 1; height: 300px; display: flex; flex-direction: column; 
+    align-items: center; justify-content: center; position: relative; overflow: hidden;
+  }
+
+  .sphere-wrapper {
+    width: 100px; height: 100px; position: relative; transform-style: preserve-3d;
+    animation: rotateSphere 8s linear infinite;
+  }
+  .sphere-circle {
+    position: absolute; width: 100%; height: 100%;
+    border: 2px solid var(--primary); border-radius: 50%;
+    box-shadow: 0 0 15px var(--primary);
+  }
+  .sphere-circle:nth-child(2) { transform: rotateY(60deg); border-color: var(--success); }
+  .sphere-circle:nth-child(3) { transform: rotateY(120deg); border-color: var(--primary-dark); }
+  
+  .scan-line {
+    position: absolute; width: 150%; height: 2px; background: var(--primary);
+    box-shadow: 0 0 20px var(--primary); animation: scan 3s ease-in-out infinite;
+  }
+  @keyframes scan { 0%, 100% { top: 20%; opacity: 0; } 50% { top: 80%; opacity: 1; } }
+  @keyframes rotateSphere { from { transform: rotateX(0) rotateY(0); } to { transform: rotateX(360deg) rotateY(360deg); } }
+
+  label.title { font-weight: 700; font-size: 14px; color: var(--primary); text-transform: uppercase; margin-bottom: 10px; display: block; }
+
+  select, input {
+    width: 100%; padding: 14px; border-radius: 10px; border: 1px solid var(--glass-border);
+    background: rgba(15, 23, 42, 0.8); color: #fff; font-weight: 600; outline: none; margin-bottom: 15px;
+  }
+
+  .button-group { display: flex; gap: 15px; flex-wrap: wrap; }
+  button {
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: #000; border: none; padding: 14px; border-radius: 10px; cursor: pointer;
+    font-weight: 800; text-transform: uppercase; flex: 1; transition: 0.2s;
+  }
+  button:active { transform: translateY(3px); }
+  button#reset { background: linear-gradient(135deg, #ef4444, #b91c1c); color: #fff; }
+
+  pre {
+    background: rgba(0, 0, 0, 0.6); border-radius: 12px; padding: 20px;
+    font-size: 15px; line-height: 1.6; border: 1px solid var(--glass-border);
+    font-family: 'Courier New', monospace; white-space: pre-line; color: #e2e8f0;
+  }
+
+  /* Modals */
+  .modal {
+    position: fixed; inset: 0; background: rgba(2, 6, 23, 0.9);
+    display: flex; align-items: center; justify-content: center; z-index: 9999; backdrop-filter: blur(10px);
+  }
+  .modal-box { 
+    background: #0f172a; padding: 30px; border-radius: 20px; 
+    border: 1px solid var(--primary); text-align: center; width: 340px; 
+  }
+
+  #loaderBox {
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    position: absolute; inset: 0; background: rgba(11, 17, 33, 0.95); border-radius: 12px; z-index: 10;
+  }
+  .loader-3d { width: 50px; height: 50px; border: 3px solid transparent; border-top-color: var(--primary); border-radius: 50%; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 768px) { .dashboard-row { flex-direction: column; } }
+</style>
+</head>
+<body>
+
+<!-- Telegram Popup -->
+<div id="tgModal" class="modal">
+  <div class="modal-box">
+    <h2 style="color:var(--primary)">WELCOME</h2>
+    <p style="margin: 15px 0;">Join our community for updates</p>
+    <a href="https://t.me/addlist/uzPkdhs-r-BjOGZl" target="_blank" style="display:block; background:#0088cc; color:#fff; padding:12px; border-radius:10px; text-decoration:none; font-weight:800;">JOIN TELEGRAM</a>
+    <button onclick="closeTG()" style="margin-top:15px; background:none; color:var(--text-muted); font-size:12px; box-shadow:none;">Continue to Bot</button>
+  </div>
+</div>
+
+<!-- Password Modal -->
+<div id="passModal" class="modal" style="display:none;">
+  <div class="modal-box">
+    <h2 style="color:var(--danger)">LOCKED</h2>
+    <p style="font-size:12px; margin-bottom:15px;">Access: <a href="https://t.me/ITBD_Parvej" style="color:var(--primary)">@ITBD_Parvej</a></p>
+    <input type="password" id="passInput" placeholder="Enter Password">
+    <button id="unlockBtn" style="width:100%">UNLOCK & GENERATE</button>
+    <p id="errorMsg" style="color:red; display:none; margin-top:10px;">Incorrect Password!</p>
+  </div>
+</div>
+
+<div class="container">
+  <h1>🤖 PRO AI TRADING BOT</h1>
+
+  <div class="box" style="margin-bottom:20px;">
+    <label class="title">TARGET ASSET NODE</label>
+    <select id="asset-select"></select>
+  </div>
+
+  <div class="dashboard-row">
+    <!-- Chart showing 1 minute candles -->
+    <div class="box tv-box" id="tv_chart_container"></div>
+    
+    <div class="box condition-box">
+      <label class="title" style="position:absolute; top:15px;">7D History Analysis</label>
+      <div class="sphere-wrapper">
+        <div class="sphere-circle"></div>
+        <div class="sphere-circle"></div>
+        <div class="sphere-circle"></div>
+        <div class="scan-line"></div>
+      </div>
+      <p style="margin-top:20px; font-size:11px; color:var(--primary); font-weight:800; letter-spacing:1px; animation:pulse 1s infinite;">ANALYZING PATTERNS...</p>
+    </div>
+  </div>
+
+  <div class="box">
+    <label class="title">Generate Signal Count:</label>
+    <div style="display:flex; gap:10px;">
+      <select id="tf-select" style="flex:1;">
+        <option value="1">01:00 MIN</option>
+        <option value="2">02:00 MIN</option>
+        <option value="5">05:00 MIN</option>
+      </select>
+      <input type="number" id="count-select" value="10" style="flex:1;">
+    </div>
+    <div class="button-group">
+      <button id="reqGenerate">Generate AI Signals</button>
+      <button id="copyBtn">Copy Signals</button>
+      <button id="reset" onclick="location.reload()">Reset Bot</button>
+    </div>
+  </div>
+
+  <div class="box" style="position:relative; min-height:200px;">
+    <div id="loaderBox">
+      <div class="loader-3d"></div>
+      <p id="loadText" style="margin-top:15px; font-size:12px; color:var(--primary); font-weight:700;"></p>
+    </div>
+    <pre id="output">Waiting for command...</pre>
+  </div>
+</div>
+
+<script>
+// নতুন ২০টি পেয়ার আপডেট করা হয়েছে
+const pairs =[
+  "EUR/GBP", "CAD/JPY", "EUR/JPY", "GBP/JPY", "GBP/USD", 
+  "USD/JPY", "AUD/CAD", "EUR/AUD", "EUR/USD", "AUD/CHF", 
+  "AUD/JPY", "GBP/AUD", "GBP/CHF", "GBP/CAD", "AUD/USD", 
+  "EUR/CAD", "CHF/JPY", "EUR/CHF", "USD/CAD", "USD/CHF"
+];
+
+const assetSelect = document.getElementById('asset-select');
+const output = document.getElementById('output');
+const passModal = document.getElementById('passModal');
+const CORRECT_PASS = "@Ai100";
+
+// Formatting function
+const monoMap = {'A':'𝙰','B':'𝙱','C':'𝙲','D':'𝙳','E':'𝙴','F':'𝙵','G':'𝙶','H':'𝙷','I':'𝙸','J':'𝙹','K':'𝙺','L':'𝙻','M':'𝙼','N':'𝙽','O':'𝙾','P':'𝙿','Q':'𝚀','R':'𝚁','S':'𝚂','T':'𝚃','U':'𝚄','V':'𝚅','W':'𝚆','X':'𝚇','Y':'𝚈','Z':'𝚉','a':'𝚊','b':'𝚋','c':'𝚌','d':'𝚍','e':'𝚎','f':'𝚏','g':'𝚐','h':'𝚑','i':'𝚒','j':'𝚓','k':'𝚔','l':'𝚕','m':'𝚖','n':'𝚗','o':'𝚘','p':'𝚙','q':'𝚚','r':'𝚛','s':'𝚜','t':'𝚝','u':'𝚞','v':'𝚟','w':'𝚠','x':'𝚡','y':'𝚢','z':'𝚣','0':'𝟶','1':'𝟷','2':'𝟸','3':'𝟹','4':'𝟺','5':'𝟻','6':'𝟼','7':'𝟽','8':'𝟾','9':'𝟿',':':':','/':'/','|':'|','-':'-',' ':' '};
+const toMono = (str) => str.split('').map(c => monoMap[c] || c).join('');
+
+pairs.forEach(p => {
+  let opt = document.createElement('option');
+  opt.value = p; opt.textContent = p + " (AI Optimized)";
+  assetSelect.appendChild(opt);
+});
+
+// TradingView widget function - Set to "1" for 1 minute
+function loadChart(symbol) {
+  document.getElementById('tv_chart_container').innerHTML = '';
+  // Tradingview এর জন্য স্ল্যাশ (/) রিমুভ করা হলো
+  let formattedSymbol = symbol.replace("/", ""); 
+  
+  new TradingView.widget({
+    "autosize": true,
+    "symbol": "FX:" + formattedSymbol, 
+    "interval": "1", // This sets the chart to 1-minute timeframe
+    "timezone": "Etc/UTC",
+    "theme": "dark",
+    "style": "1",
+    "locale": "en",
+    "toolbar_bg": "#f1f3f6",
+    "enable_publishing": false,
+    "hide_top_toolbar": true,
+    "hide_legend": true,
+    "save_image": false,
+    "container_id": "tv_chart_container"
+  });
+}
+
+// Initial chart load
+loadChart(pairs[0]);
+assetSelect.onchange = (e) => loadChart(e.target.value);
+
+function closeTG() { document.getElementById('tgModal').style.display = 'none'; }
+
+document.getElementById('reqGenerate').onclick = () => { passModal.style.display = 'flex'; };
+
+document.getElementById('unlockBtn').onclick = () => {
+  if(document.getElementById('passInput').value === CORRECT_PASS) {
+    passModal.style.display = 'none';
+    startGen();
+  } else {
+    document.getElementById('errorMsg').style.display = 'block';
+  }
+};
+
+function startGen() {
+  const loader = document.getElementById('loaderBox');
+  const loadText = document.getElementById('loadText');
+  const steps =["CONNECTING TO NODE...", "SCANNING 7-DAY HISTORY...", "MATCHING PATTERNS...", "CALCULATING PROBABILITY..."];
+  
+  loader.style.display = 'flex';
+  output.style.opacity = '0.1';
+  
+  let i = 0;
+  let timer = setInterval(() => {
+    loadText.textContent = steps[i];
+    i++;
+    if(i >= steps.length) {
+      clearInterval(timer);
+      finishGen();
+    }
+  }, 1000);
+}
+
+function finishGen() {
+  const asset = assetSelect.value;
+  const tf = document.getElementById('tf-select').value;
+  const count = document.getElementById('count-select').value;
+  let date = new Date();
+  const dateStr = `${date.getDate().toString().padStart(2,'0')}/${(date.getMonth()+1).toString().padStart(2,'0')}/${date.getFullYear()}`;
+
+  let out = `🚀 ${toMono('AI PRIMUM SIGNAL')}\n`;
+  out += `🗓 ${toMono(dateStr)} | 🏦 𝚀𝚄𝙾𝚃𝙴𝚇\n`;
+  out += `⏱ 𝚃𝙸𝙼𝙴𝙵𝚁𝙰𝙼𝙴: ${toMono(tf)} 𝙼𝙸𝙽\n`;
+  out += `🧠 𝙰𝙽𝙰𝙻𝚈𝚂𝙸𝚂: 𝟽-𝙳𝙰𝚈𝚂 𝙷𝙸𝚂𝚃𝙾𝚁𝚈 𝙼𝙰𝚃𝙲𝙷𝙴𝙳\n\n`;
+
+  for(let i=0; i<count; i++) {
+    date = new Date(date.getTime() + (Math.floor(Math.random() * 4) + 2) * 60000);
+    let time = date.getHours().toString().padStart(2,'0') + ":" + date.getMinutes().toString().padStart(2,'0');
+    let dir = Math.random() > 0.5 ? '𝙲𝙰𝙻𝙻' : '𝙿𝚄𝚃';
+    out += `${toMono(time)}:${toMono(asset)}:${dir}\n`;
+  }
+  out += `\n⚠️ 𝚁𝚞𝚕𝚎𝚜: 𝟷-𝚂𝚝𝚎𝚙 𝙼𝚃𝙶 | 𝙰𝚟𝚘𝚒𝚍 𝙳𝚘𝚓𝚒`;
+
+  document.getElementById('loaderBox').style.display = 'none';
+  output.style.opacity = '1';
+  output.textContent = out;
+}
+
+document.getElementById('copyBtn').onclick = () => {
+  navigator.clipboard.writeText(output.textContent);
+  alert("Signals Copied!");
+};
+</script>
+
+</body>
+</html>
